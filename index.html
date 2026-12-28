@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>刘家私厨菜单</title>
+<meta name="claude:search" content="刘家私厨的点餐小程序风格菜单。可以搜索菜品、按分类滑动浏览、加入已点清单并复制点菜单，还能查看每道菜的做法。">
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#2e231d;--sub:#8b7d73;--red:#a8301f;--line:#eee4d6;--tile:#f8ecd6}
+@media (prefers-color-scheme:dark){:root{--bg:#171311;--card:#241e1a;--ink:#f2e8dc;--sub:#ad9d90;--red:#d9604c;--line:#38302a;--tile:#342a22}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{max-width:640px;height:100vh;height:100dvh;margin:auto;display:flex;flex-direction:column;background:var(--card)}
+header{background:linear-gradient(135deg,#8f2318,#c0432c);color:#fff4dc;padding:12px 14px}
+h1{margin:0;font-size:21px;letter-spacing:.1em;font-family:'Songti SC',serif}
+header p{margin:0 0 8px;font-size:12px;opacity:.85}
+.search{display:flex;gap:8px}
+#q{flex:1;min-width:0;border:0;border-radius:20px;padding:7px 14px;background:var(--card);color:var(--ink);font-size:16px}
+#veg{border:1px solid #f0cd84;background:none;color:#fff4dc;border-radius:20px;padding:0 12px;white-space:nowrap;font-size:13px}
+#veg[aria-pressed=true]{background:#2f7d45;border-color:#2f7d45}
+.body{flex:1;display:flex;min-height:0}
+nav{width:88px;flex:none;overflow-y:auto;background:var(--bg)}
+nav button{display:block;width:100%;border:0;border-left:3px solid transparent;background:none;color:var(--sub);padding:14px 4px;font-size:13px}
+nav button.cur{background:var(--card);color:var(--red);border-left-color:var(--red);font-weight:700}
+#list{flex:1;min-width:0;overflow-y:auto;padding:0 10px;position:relative;scroll-behavior:smooth;overscroll-behavior:contain}
+h2{position:sticky;top:0;z-index:1;margin:0;background:var(--card);font-size:13px;color:var(--sub);padding:8px 2px}
+.dish{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.icon{flex:none;width:54px;height:54px;border-radius:12px;background:var(--tile);display:grid;place-items:center;font-size:30px}
+.info{flex:1;min-width:0;border:0;background:none;text-align:left;padding:0}
+.info b{display:block;font-size:15px}
+.info small{display:block;color:var(--sub);font-size:12px;line-height:1.45}
+.add{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--red);background:var(--red);color:#fff;font-size:18px;line-height:1;padding:0}
+.add[aria-pressed=true]{background:none;color:var(--red)}
+.empty{text-align:center;color:var(--sub);padding:40px 8px}
+footer{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#2e231d;color:#fff4dc}
+#cartBtn{flex:1;border:0;background:none;color:inherit;text-align:left;padding:0}
+#go{border:0;border-radius:22px;background:#c0432c;color:#fff;padding:9px 20px}
+dialog{width:100%;max-width:640px;max-height:82vh;margin:auto auto 0;border:0;border-radius:20px 20px 0 0;padding:0 16px 18px;background:var(--card);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#0008}
+.head{position:sticky;top:0;background:var(--card);display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px;border-bottom:1px solid var(--line)}
+.head b{font-size:18px}
+.link{border:0;background:none;color:var(--sub);padding:4px 8px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.field{width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.main{width:100%;margin-top:10px;padding:12px;border:0;border-radius:24px;background:var(--red);color:#fff;font-weight:600}
+#msg{text-align:center;min-height:1.6em;margin:8px 0 0}
+dialog h4{color:var(--red);margin:14px 0 4px}
+dialog p{margin:6px 0}
+dialog ol{padding-left:22px;margin:4px 0}
+dialog li{margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>刘家私厨</h1><p>ls和lhy的小家菜谱</p><p>点菜名看做法 · 🥦 = 纯素</p>
+<div class="search"><input id="q" type="search" placeholder="搜菜名或食材，如 鸡蛋" aria-label="搜索菜品"><button id="veg" aria-pressed="false">🥦 只看纯素</button></div></header>
+<div class="body"><nav id="tabs" aria-label="分类"></nav><main id="list"></main></div>
+<footer><button id="cartBtn"></button><button id="go">去下单</button></footer>
+</div>
+<dialog id="cart" aria-label="已点菜品">
+<div class="head"><b>已点菜品</b><span><button class="link" id="clear">清空</button><button class="link close">关闭</button></span></div>
+<div id="items"></div>
+<input id="who" class="field" placeholder="你的名字">
+<input id="note" class="field" placeholder="忌口、辣度、人数、到达时间等">
+<button id="copy" class="main">复制点菜单，发给我</button>
+<p id="msg" role="status"></p>
+<textarea id="out" class="field" rows="6" readonly hidden></textarea>
+</dialog>
+<dialog id="detail" aria-label="菜品做法"><div class="head"><b id="dName"></b><button class="link close">关闭</button></div><div id="dBody"></div><button id="dPick" class="main"></button></dialog>
+<script>
+// [菜名, 简介, 材料与调料, 步骤(用 / 分隔), 提示]
+const M={
+"凉菜":[
+["拍黄瓜","凉菜，爽口","黄瓜2根、蒜3瓣、香菜；生抽1汤匙、香醋1汤匙、糖1茶匙、盐半茶匙、香油、辣椒油","黄瓜拍裂切段/加盐腌10分钟，倒掉水/加蒜末和料汁拌匀，撒香菜"],
+["糖拌西红柿","酸甜冰爽","西红柿3个、白糖2汤匙","西红柿洗净，顶部划十字，开水烫30秒后去皮（也可不去皮）/切块或切片装盘/均匀撒白糖/冷藏15分钟，吃前拌匀"],
+["凉拌土豆丝","爽脆开胃","土豆2个（festkochend）、干辣椒、蒜片、花椒1茶匙、白芝麻、香菜；生抽2茶匙、蚝油1茶匙、白醋1汤匙、味精、糖、盐、香油","土豆切细丝，冷水洗去淀粉/开水煮1分半，过冷水沥干/放辣椒、蒜、花椒、芝麻，淋热油/加调料和香菜拌匀","纯素做法：蚝油换成素蚝油，味精按需选用"],
+["椒麻鸡","凉菜，麻香","鸡腿肉500g、葱姜、料酒；葱花、蒜末、白芝麻、辣椒、热油2汤匙、生抽2汤匙、蚝油1汤匙、椒麻油2汤匙、醋1茶匙、糖半茶匙","鸡肉冷水下锅加葱姜料酒，煮开后小火煮20分钟至熟透/过冰水，撕成条/热油浇在葱蒜、芝麻、辣椒上/加其余调料，拌入鸡肉"],
+["凉拌三丝","清爽爽口","黄瓜1根、胡萝卜1根、粉丝1把、蒜3瓣、香菜；生抽2汤匙、香醋1汤匙、糖1茶匙、盐、香油、辣椒油","粉丝泡软，煮3–5分钟，过凉水沥干/黄瓜、胡萝卜切细丝/加蒜末和调料/拌匀，撒香菜"]],
+"猪肉与牛肉":[
+["红烧肉","软糯入味，带土豆","五花肉600g、土豆2个、葱姜、香叶2片、八角2个、桂皮1块、白芷2片、干辣椒2个；白糖30g、料酒2汤匙、生抽2汤匙、蚝油1汤匙、老抽1汤匙、盐、鸡精","整块肉冷水下锅，加葱姜料酒煮开撇沫，温水洗净切3cm块/糖加油、水各1汤匙，小火搅至琥珀色，沿锅边加开水150ml，盛出/少油煸肉至微黄，加姜和香料，下料酒、生抽、蚝油、老抽/转砂锅，加糖色、葱、没过肉的热水，小火炖50分钟/加土豆、盐、鸡精再炖20分钟/大火收汁，撒葱花"],
+["红烧排骨","酱香浓郁","排骨600g、冰糖25g、葱姜、八角2个；料酒2汤匙、生抽2汤匙、蚝油1汤匙、老抽1茶匙、盐","排骨冷水加料酒焯出血沫，洗净沥干/少油小火炒化冰糖至枣红色，下排骨翻匀/加葱姜八角、料酒、生抽、蚝油炒香/加没过排骨的开水和老抽，小火加盖炖1小时/加盐，大火收汁，撒葱丝或欧芹"],
+["水煮肉片","麻辣鲜香（辣）","猪里脊300g；腌料：蛋清1个、生抽1汤匙、淀粉1汤匙、油1汤匙；葱姜蒜、青红辣椒、火锅底料40g、豆瓣酱1汤匙、水700ml；豆芽、白菜、芹菜、黄瓜等共500g","里脊切薄片，抓入生抽、蛋清、淀粉，最后拌油，腌15分钟/爆香葱姜蒜和辣椒，下豆瓣酱、底料炒出红油/加水煮5分钟，捞出渣料/配菜烫熟铺碗底/汤开转小火，肉片逐片下锅，定型后轻推，煮至全部变白/连汤倒入碗，撒蒜末、辣椒面、花椒粉，浇热油"],
+["小炒黄牛肉","下饭快手菜（辣）","牛肉300g、芹菜3根、蒜4瓣、小米辣4个；生抽1汤匙、蚝油1茶匙+1汤匙、淀粉1茶匙、油、盐","牛肉逆纹切薄片，加生抽、蚝油1茶匙、淀粉、油腌15分钟/芹菜切长条/热锅大火快炒牛肉至八成变色，盛出/爆香蒜和辣椒，下芹菜炒1分钟/牛肉回锅，加蚝油1汤匙，尝味加盐"],
+["回锅肉","经典川菜（辣）","五花肉350g、青蒜或大葱2根、青椒1个、葱姜蒜、料酒；豆瓣酱1汤匙、甜面酱1茶匙、生抽1茶匙、糖半茶匙","整块肉加葱姜料酒煮20–25分钟至熟透/放凉后切2mm薄片/少油煸至出油、边缘微卷/下豆瓣酱炒出红油，加甜面酱和蒜片/下青椒青蒜、生抽、糖，大火炒1分钟"],
+["葱爆肉片","葱香下饭","猪里脊250g、大葱2根、蒜2瓣；生抽1汤匙+1茶匙、淀粉1茶匙、油、醋1茶匙、糖半茶匙、盐","肉切薄片，加生抽、淀粉、油腌15分钟/热锅滑炒至变白，盛出/爆香蒜，大火炒大葱30秒/肉回锅，加生抽、糖、盐翻匀，锅边淋醋"],
+["木须肉","鸡蛋木耳炒肉","猪里脊150g、鸡蛋3个、干木耳8g、黄瓜1根、葱姜；生抽、淀粉、蚝油、盐","木耳凉水泡1–2小时，洗净焯2分钟/肉片加生抽淀粉腌10分钟/鸡蛋炒熟盛出/炒肉至变色，下葱姜、木耳、黄瓜炒1分钟/鸡蛋回锅，加生抽、蚝油、盐","木耳现泡现用，不要隔夜"],
+["猪肉炒菜花","家常小炒","菜花500g、五花肉150g、蒜3瓣、干辣椒3个；生抽1汤匙、蚝油1茶匙、盐","菜花掰小朵洗净，焯1分钟/肉片煸出油/下蒜和辣椒爆香/下菜花炒3分钟，调味，加水2汤匙炒熟"]],
+"鸡肉":[
+["葱烧鸡排","葱香嫩滑","去骨鸡腿排2块、大葱1根、姜片；腌料：生抽1汤匙、蚝油1汤匙、胡椒粉半茶匙、淀粉1汤匙；烧汁：生抽1汤匙、老抽1茶匙、糖1茶匙、盐、开水150ml、蚝油1茶匙","鸡排拍松，腌15分钟/中火煎5–10分钟至两面金黄，取出/炒香葱白和姜，下葱叶，放回鸡排/加生抽、老抽、糖、盐、开水，加盖煮8分钟/开盖收汁，加蚝油翻匀，切条","最厚处切开应无粉红色"],
+["沂蒙山炒鸡","山东硬菜，分量大","带骨鸡块1kg、青椒2个、姜片、八角2个、花椒1茶匙、干辣椒5个、桂皮1块、香叶2片、白芷2片；黄豆酱2汤匙、甜面酱2汤匙、蚝油2汤匙、生抽3汤匙、老抽1茶匙、料酒2汤匙；盐、香油","鸡块洗去血水擦干，料汁搅匀/热油炒香姜和干料/下鸡块煎炒至金黄/倒料汁煸透/加开水没过鸡块，煮25分钟/大火收汁约10分钟，最后3分钟下青椒/尝味加盐，淋香油"],
+["可乐鸡翅","甜口，不辣","鸡翅500g、可乐约330ml（非无糖）、葱姜、料酒、白芝麻；生抽2汤匙、老抽1汤匙、蚝油半汤匙","鸡翅划刀，冷水加葱姜料酒焯水，洗净擦干/热锅凉油煎至两面金黄/加生抽、老抽、蚝油翻匀/倒可乐没过鸡翅，中小火煮15分钟/大火收汁，撒白芝麻"],
+["鸡爪煲","软烂有嚼头（辣）","鸡爪600g、土豆2个、胡萝卜1根、玉米1根、葱姜蒜、辣椒、洋葱、啤酒330ml、黑白芝麻；生抽3汤匙、老抽2茶匙、蚝油2汤匙、郫县豆瓣酱2汤匙（料汁和炒锅各1）、糖1茶匙、盐、鸡精","鸡爪剪指甲，冷水加葱姜料酒焯水，开锅3分钟后洗净/爆香葱姜蒜、洋葱、辣椒，下豆瓣酱1汤匙炒出红油/下鸡爪翻炒，加料汁（含另1汤匙豆瓣酱）/加啤酒和水没过，煮25分钟/加土豆、胡萝卜、玉米煮15–20分钟/大火收汁，撒芝麻和葱叶"],
+["酱爆鸡丁","酱香浓郁","鸡腿肉350g、黄瓜1根、葱姜；料酒、淀粉、盐；甜面酱2汤匙、黄豆酱1茶匙、糖1茶匙","鸡丁加料酒、淀粉、盐腌15分钟/炒至熟透，盛出/小火炒酱、糖和料酒至浓稠/鸡丁和葱姜回锅裹酱，下黄瓜丁炒30秒"]],
+"素菜":[
+["红烧茄子","软糯下饭","茄子500g、盐1茶匙、淀粉2汤匙、蒜3瓣、小米辣2个、糖2茶匙、蚝油1汤匙、生抽2汤匙、清水80ml、葱花","茄子切滚刀块，加盐腌15分钟，挤干/拌薄薄一层淀粉/热油煎炒至软、表面微黄/倒入料汁煮2分钟，撒葱花","纯素做法：蚝油换成素蚝油"],
+["清炒土豆丝","醋香脆口","土豆2个、姜丝、蒜末、干辣椒、醋、盐半茶匙","土豆切细丝，冷水冲洗/加醋的热水烫30秒，沥干/爆香姜蒜辣椒，锅边淋醋1汤匙/大火炒1–2分钟，加盐"],
+["蒜蓉娃娃菜","清淡鲜甜","娃娃菜2棵、粉丝1把、蒜6瓣、小米辣；生抽1汤匙、蚝油1汤匙、糖半茶匙、盐、淀粉1茶匙、清水半碗","粉丝泡软，煮3–5分钟铺盘底/娃娃菜切瓣煮3分钟，摆上/小火炒蒜蓉和辣椒至金黄/倒料汁煮稠，浇在菜上","纯素做法：蚝油换成素蚝油"],
+["手撕包菜","锅气十足（含五花肉）","尖头包菜半棵、五花肉100g、花椒1茶匙、干辣椒4个、葱姜蒜；生抽1汤匙、糖1茶匙、醋2茶匙、盐","包菜手撕，梗叶分开，擦干/炸香花椒，下五花肉煸出油，加辣椒葱姜蒜/大火先炒菜梗2分钟，再下菜叶/生抽分两次沿锅边下，加糖/断生后淋醋，尝味出锅"],
+["蒜蓉西兰花","清淡","西兰花1棵、蒜5瓣、盐半茶匙、蚝油1茶匙","掰小朵洗净/加盐和油焯1分钟/小火炒香蒜蓉（留一点）/下西兰花炒1分钟，加盐、蚝油和余下蒜蓉","纯素做法：蚝油换成素蚝油"],
+["炒上海青","清炒时蔬","上海青（Pak Choi）400g、蒜3瓣、盐半茶匙","洗净切开，擦干/爆香蒜末/先炒菜梗1分钟，再下菜叶/大火炒断生，加盐"],
+["香菇油菜","鲜香清淡","油菜400g、鲜香菇8朵、蒜2瓣；蚝油1汤匙、生抽1茶匙、糖半茶匙、淀粉1茶匙、水80ml","油菜焯30秒摆盘/香菇片和蒜炒3分钟至熟/倒料汁煮稠，浇在油菜上","纯素做法：蚝油换成素蚝油"],
+["风味茄子","外脆里软，酸甜","茄子2个、盐、淀粉4汤匙、面粉1汤匙、蒜、青红椒、油；生抽1汤匙、醋1汤匙、糖1.5汤匙、番茄膏1茶匙、淀粉1茶匙、水3汤匙","茄子切条，加盐腌10分钟，挤干/裹淀粉和面粉；调好料汁/油深约2cm，插筷子冒小泡即可下锅/分批炸3分钟，升高油温复炸30秒/倒出余油，炒香蒜椒，下料汁煮稠/下茄条快速翻匀出锅","油起火时盖锅盖关火，不可浇水"],
+["西红柿炒鸡蛋","国民家常菜","西红柿3个、鸡蛋4个、葱、糖1茶匙、盐半茶匙","鸡蛋打散炒至刚凝固，盛出/爆香葱白，西红柿炒出汁/加糖盐，鸡蛋回锅，撒葱花"],
+["西葫芦炒鸡蛋","清淡","西葫芦1个、鸡蛋3个、蒜2瓣、盐、生抽1茶匙","鸡蛋炒熟盛出/爆香蒜，西葫芦炒2–3分钟/鸡蛋回锅调味","西葫芦发苦就整个丢掉"],
+["黄瓜炒鸡蛋","清爽","黄瓜2根、鸡蛋3个、葱、盐半茶匙","黄瓜切片；鸡蛋炒熟盛出/爆香葱花，大火炒黄瓜1分钟/鸡蛋回锅加盐"],
+["麻婆豆腐 / 肉末豆腐","可做辣或不辣","嫩豆腐400g、肉末100g、姜蒜葱；豆瓣酱1汤匙、生抽1汤匙、糖半茶匙、水200ml、水淀粉2汤匙、花椒粉","豆腐切块，盐水焯1分钟/肉末炒散出油/下豆瓣酱、姜蒜炒出红油/加水、生抽、糖、豆腐煮5分钟/分两次勾芡，撒花椒粉和葱花","不吃辣：豆瓣酱和花椒粉换成生抽、蚝油"],
+["地三鲜","东北名菜","土豆2个、茄子1个、青椒2个、蒜3瓣、葱花；生抽2汤匙、糖1茶匙、淀粉1茶匙、盐、水4汤匙","土豆、茄子切滚刀块，青椒切块/土豆煎至金黄熟透，盛出/茄子煎软，盛出/爆香蒜，下青椒炒半分钟/土豆茄子回锅，倒料汁翻匀收浓，撒葱花"],
+["干煸豆角","干香下饭（辣）","豆角400g、干辣椒5个、花椒1茶匙、蒜4瓣、姜；生抽1汤匙、糖半茶匙、盐、油","豆角去筋切段，擦干/多一些油，中火煎炒8–10分钟至起皱并完全熟透，盛出/爆香花椒、干辣椒、姜蒜/豆角回锅，加生抽、糖、盐翻匀","豆角必须完全熟透，生豆角有毒"]],
+"汤与粥":[
+["排骨玉米汤","清甜暖胃","排骨500g、玉米2根、胡萝卜1根、白萝卜300g、葱姜、水2L；红枣、山药可选；枸杞、盐、鸡精","排骨冷水加葱姜焯水洗净/排骨、姜、红枣放入热水，小火炖30分钟/加玉米、胡萝卜、白萝卜炖30分钟/加山药、盐、鸡精煮10分钟/撒枸杞、葱花"],
+["西红柿鸡蛋汤","快手汤","西红柿2个、鸡蛋2个、水800ml、葱、盐1茶匙、香油","西红柿炒出汁/加水煮3分钟/小火淋蛋液/加盐、香油、葱花"],
+["冬瓜排骨汤","清爽，3–4人份","排骨500g、冬瓜600g、姜、水1.8L、盐、葱","排骨焯水洗净/加热水和姜，小火炖50分钟/下冬瓜煮15–20分钟/加盐、葱花"],
+["玉米山药鸡汤","滋补，3–4人份","带骨鸡块700g、玉米2根、山药300g、姜、水2L、枸杞、盐","鸡块焯水洗净/加热水、姜、玉米炖40分钟/戴手套给山药去皮切块，煮20分钟/加枸杞和盐煮5分钟"],
+["菌菇豆腐汤","鲜美，素","蘑菇250g、豆腐250g、水800ml、姜、葱、生抽、盐、白胡椒、香油","蘑菇炒出香味/加水和姜煮8分钟/下豆腐煮5分钟/调味撒葱花"],
+["南瓜粥","香甜养胃","南瓜300g、大米80g、水1L、冰糖（可选）","大米加水煮开/加南瓜，小火煮35–40分钟，不时搅动/压碎部分南瓜，按口味加糖"]],
+"火锅类":[
+["麻辣烫","自选涮菜（辣）","麻酱2汤匙，蒜蓉、蒜油、生抽、蚝油各1汤匙，糖1茶匙，水4汤匙，芝麻、蒜酥；火锅底料60g、豆瓣酱1汤匙、水1L、牛奶200ml；肥牛、鱼丸、豆腐皮、蘑菇、白菜、土豆片、宽粉约800g","麻酱分次加水调开，加其余调料/小火炒香底料和豆瓣酱/加水煮10分钟，转小火倒牛奶/先下土豆和宽粉，叶菜和肉片最后下，全部煮熟/盛碗浇麻酱汁，撒芝麻蒜酥"]],
+"面食主食":[
+["酱香饼","外酥里软","中筋面粉250g、温水165ml、盐；油酥：面粉2汤匙、五香粉、热油3汤匙；酱：蒜、洋葱、豆瓣酱、黄豆酱、甜面酱、番茄酱、蚝油各1汤匙左右，五香粉、辣椒面、孜然各1茶匙，水100ml","和软面团，醒30分钟/热油浇面粉香料做油酥/擀大薄片抹油酥，卷起盘圆，松弛10分钟后擀1cm厚/中小火加盖每面烙3–4分钟/炒香洋葱蒜和豆瓣酱，加其余酱料和水熬稠/刷酱，撒葱花芝麻，切块","纯素做法：蚝油换成素蚝油"],
+["手抓饼","层层酥脆，8张","面粉500g、温水320ml、盐5g、油1汤匙；油酥：面粉4汤匙、十三香1茶匙、孜然粉1茶匙、盐1茶匙、热油6汤匙","和面醒30分钟，做油酥/分8个剂子，擀薄抹油酥/切细条，收拢拉长卷成盘/松弛15分钟后擀薄/中火每面煎2分钟，向中间推打出层"],
+["馒头","8个","面粉500g、干酵母5g、糖5g、温水260–280ml","酵母和糖溶于温水，静置10分钟/和面揉光/发至2倍大/排气，分8个揉圆/上笼再发至明显变大/水开后蒸25分钟，焖5分钟"],
+["饺子","牛肉或西葫芦鸡蛋馅","面粉400g、凉水200ml、盐、油。牛肉馅：牛肉400g、盐、鸡精、十三香、胡椒粉、生抽2汤匙、老抽1茶匙、料酒1汤匙、姜末、花椒水100ml、料油2汤匙、香油。素馅：西葫芦2个、胡萝卜1根、鸡蛋4个、葱花、虾皮、香油、蚝油、生抽、十三香、鸡精、盐","和面，三揉三醒（每次醒10–15分钟）/牛肉馅加调料，花椒水分三次打入，最后拌姜末、料油、香油/素馅：西葫芦丝腌10分钟挤干，拌碎鸡蛋等，盐最后放/擀皮包馅/水开下锅，加3次凉水，浮起鼓胀即熟","料油：葱姜蒜、花椒、八角、桂皮小火炸约10分钟后滤出"],
+["牛肉煎饺","冰花脆底","面粉300g、温水160ml；牛肉丁350g、盐1茶匙、生抽2汤匙、老抽1茶匙、花椒水80ml、料油2汤匙、葱姜；冰花水：面粉1汤匙+水120ml","和面，三醒三揉/牛肉先加盐，再加生抽老抽，花椒水分三次打入，拌料油葱姜/擀皮包饺/平底锅刷油，中火煎2分钟/倒冰花水，加盖焖8–10分钟/开盖收干至底部金黄"],
+["炸酱面","老北京风味","面条300g、猪肉丁250g、姜、葱、蒜、黄瓜胡萝卜豆芽；黄豆酱3汤匙、甜面酱2汤匙、糖1茶匙、蚝油1汤匙、老抽1茶匙、鸡精、陈醋1茶匙、清水150ml","酱汁搅匀，菜码备好/凉油下姜葱炸香/下肉丁煸出油/下蒜末，倒酱汁/小火熬10分钟/煮面，浇酱码菜"],
+["油泼面","宽面热油香","面粉400g、盐4g、水210ml；每碗：蒜末、生抽1汤匙、醋1汤匙、蚝油1茶匙、糖、盐、十三香、辣椒面；西红柿2个、鸡蛋3个、油菜、豆芽","和面醒15分钟，揉匀再醒20分钟/切8个剂子，擀成鞋垫形，筷子压中线/刷油盖膜冷藏30分钟/炒西红柿鸡蛋，烫青菜/盐水烧开扯面，煮3–5分钟/放料汁、蒜、辣椒面，浇热油"],
+["牛肉番茄意面","不辣","意面200g、牛肉馅250g、洋葱半个、蒜2瓣、番茄2个、番茄膏2汤匙、生抽1汤匙、盐、糖、黑胡椒","炒香洋葱蒜，下牛肉炒熟/加番茄膏炒1分钟，下番茄丁/加水150ml和调料，小火煮20分钟/意面盐水煮至比包装时间少1分钟/拌入酱锅，加面汤煮1分钟"],
+["疙瘩汤","热乎好消化","面粉120g、番茄2个、鸡蛋2个、黄瓜半根、白菜3片、葱姜蒜、水1L、生抽、盐、胡椒粉、香油","面粉中滴水搅成小疙瘩/爆香葱姜蒜，番茄炒出沙，加生抽/加水烧开下白菜/撒入面疙瘩煮3–4分钟/淋蛋液，加黄瓜/调味出锅"],
+["猪肉豆角焖面","一锅出","鲜面条300g、五花肉200g、豆角300g、八角、姜、干辣椒3个、蒜4瓣；生抽2汤匙、老抽1汤匙、盐、十三香、香油、热水约500ml","五花肉炒出油，加八角姜辣椒/下豆角炒匀，加生抽老抽盐十三香/加热水焖5分钟，盛出一碗汤/铺面条，淋一半汤，小火焖5分钟/淋剩余汤翻松，再焖5分钟/加蒜末香油拌匀","豆角必须完全熟透，生豆角有毒"]]
+};
+const ICON={"凉拌三丝":"🥗","地三鲜":"🍆","干煸豆角":"🫛","糖拌西红柿":"🍅","回锅肉":"🥓","葱爆肉片":"🥩","木须肉":"🍳","猪肉炒菜花":"🥘","红烧肉":"🍖","红烧排骨":"🍖","水煮肉片":"🌶️","小炒黄牛肉":"🥩","葱烧鸡排":"🍗","椒麻鸡":"🐔","沂蒙山炒鸡":"🐓","可乐鸡翅":"🍗","鸡爪煲":"🥘","酱爆鸡丁":"🐔","红烧茄子":"🍆","风味茄子":"🍆","凉拌土豆丝":"🥔","清炒土豆丝":"🥔","蒜蓉娃娃菜":"🥬","手撕包菜":"🥬","蒜蓉西兰花":"🥦","拍黄瓜":"🥒","炒上海青":"🥬","香菇油菜":"🍄","西红柿炒鸡蛋":"🍅","西葫芦炒鸡蛋":"🥚","黄瓜炒鸡蛋":"🥒","麻婆豆腐 / 肉末豆腐":"🌶️","排骨玉米汤":"🌽","西红柿鸡蛋汤":"🍅","冬瓜排骨汤":"🍲","玉米山药鸡汤":"🌽","菌菇豆腐汤":"🍄","南瓜粥":"🎃","麻辣烫":"🍢","酱香饼":"🫓","手抓饼":"🫓","馒头":"🍞","饺子":"🥟","牛肉煎饺":"🥟","炸酱面":"🍜","油泼面":"🍜","牛肉番茄意面":"🍝","疙瘩汤":"🥣","猪肉豆角焖面":"🍜"};
+const VEGAN=["凉拌三丝","地三鲜","干煸豆角","拍黄瓜", "糖拌西红柿", "清炒土豆丝", "炒上海青", "风味茄子", "菌菇豆腐汤", "南瓜粥", "手抓饼", "馒头"];
+const $=id=>document.getElementById(id);
+const el=(t,p,txt,c)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(c)e.className=c;p.append(e);return e};
+const ALL=Object.values(M).flat();
+const label=n=>VEGAN.includes(n)?n+' 🥦':n;
+let saved={};try{saved=JSON.parse(localStorage.getItem('order'))||{}}catch{}
+const picked=new Set((saved.p||[]).filter(n=>ALL.some(d=>d[0]===n)));
+$('who').value=saved.w||'';$('note').value=saved.n||'';
+let vegOnly=false,open=null,sections=[];
+const names=()=>ALL.map(d=>d[0]).filter(n=>picked.has(n));
+function toggle(n){picked.has(n)?picked.delete(n):picked.add(n);sync()}
+function sync(){
+  const ns=names();
+  document.querySelectorAll('.add').forEach(b=>{const on=picked.has(b.dataset.n);b.textContent=on?'✓':'+';b.setAttribute('aria-pressed',on)});
+  $('cartBtn').textContent=ns.length?`🛒 已点 ${ns.length} 道 · 点击查看`:'🛒 还没点菜';
+  $('items').textContent='';
+  if(!ns.length)el('p',$('items'),'还没有点菜，去挑几道吧','empty');
+  ns.forEach(n=>{const r=el('div',$('items'),'','item');el('span',r,`${ICON[n]||'🍽️'} ${label(n)}`);el('button',r,'移除','link').onclick=()=>toggle(n)});
+  $('out').value=[`${$('who').value||'我'}的点菜单：`,...ns.map((n,i)=>`${i+1}. ${n}`),$('note').value&&`备注：${$('note').value}`].filter(Boolean).join('\n');
+  $('msg').textContent='';$('out').hidden=true;
+  if(open)$('dPick').textContent=picked.has(open)?'已点 ✓（点击取消）':'＋ 想吃这道';
+  try{localStorage.setItem('order',JSON.stringify({p:ns,w:$('who').value,n:$('note').value}))}catch{}
+}
+function detail([name,desc,ing,steps,tip]){
+  open=name;$('dName').textContent=label(name);const b=$('dBody');b.textContent='';
+  el('p',b,desc);el('h4',b,'材料');el('p',b,ing);el('h4',b,'做法');
+  const ol=el('ol',b);steps.split('/').forEach(s=>el('li',ol,s));
+  if(tip)el('p',b,'💡 '+tip);
+  sync();$('detail').showModal();
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  $('list').textContent='';$('tabs').textContent='';sections=[];
+  for(const[cat,dishes]of Object.entries(M)){
+    const show=dishes.filter(d=>(!vegOnly||VEGAN.includes(d[0]))&&(!q||(d[0]+d[1]+d[2]).toLowerCase().includes(q)));
+    if(!show.length)continue;
+    const sec=el('section',$('list'));el('h2',sec,`${cat}（${show.length}）`);
+    const tab=el('button',$('tabs'),cat);tab.onclick=()=>$('list').scrollTo({top:sec.offsetTop});
+    sections.push([sec,tab]);
+    show.forEach(d=>{const n=d[0],row=el('div',sec,'','dish');
+      el('span',row,ICON[n]||'🍽️','icon').setAttribute('aria-hidden',true);
+      const info=el('button',row,'','info');el('b',info,label(n));el('small',info,d[1]);info.onclick=()=>detail(d);
+      const add=el('button',row,'','add');add.dataset.n=n;add.setAttribute('aria-label','点 '+n);add.onclick=()=>toggle(n)});
+  }
+  if(!sections.length)el('p',$('list'),'没有找到相关菜品','empty');
+  else el('div',$('list')).style.height='40vh';
+  $('list').scrollTo({top:0,behavior:'instant'});spy();sync();
+}
+function spy(){
+  const l=$('list');let cur=sections[0];
+  for(const s of sections)if(s[0].offsetTop<=l.scrollTop+8)cur=s;
+  sections.forEach(s=>s[1].classList.toggle('cur',s===cur));
+  if(cur)cur[1].scrollIntoView({block:'nearest'});
+}
+$('list').onscroll=spy;
+$('q').oninput=render;
+$('veg').onclick=()=>{vegOnly=!vegOnly;$('veg').setAttribute('aria-pressed',vegOnly);render()};
+$('cartBtn').onclick=$('go').onclick=()=>{sync();$('cart').showModal()};
+$('clear').onclick=()=>{picked.clear();sync()};
+$('dPick').onclick=()=>toggle(open);
+$('who').oninput=$('note').oninput=sync;
+document.querySelectorAll('dialog').forEach(d=>d.onclick=e=>{if(e.target.classList.contains('close')||(e.target===d&&e.clientY<d.getBoundingClientRect().top))d.close()});
+$('detail').onclose=()=>open=null;
+$('copy').onclick=async()=>{
+  if(!picked.size){$('msg').textContent='还没选菜哦';return}
+  try{await navigator.clipboard.writeText($('out').value);$('msg').textContent='已复制，粘贴发给我吧'}
+  catch{$('out').hidden=false;$('out').select();$('msg').textContent='请长按下面的文字手动复制'}
+};
+render();
+</script>
+</body>
+</html>
